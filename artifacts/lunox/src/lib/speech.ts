@@ -1,4 +1,4 @@
-/* Web Speech API helpers — recognition + synthesis */
+/* Web Speech API helpers — recognition + synthesis (female voice preferred) */
 
 type SpeechRecognitionResultLike = {
   isFinal: boolean;
@@ -42,11 +42,11 @@ export function isTtsSupported(): boolean {
 }
 
 export function detectLangForTts(text: string): string {
-  // If any Bengali script char present → bn-BD, else en-US
   return /[\u0980-\u09FF]/.test(text) ? "bn-BD" : "en-US";
 }
 
 let voicesCache: SpeechSynthesisVoice[] = [];
+
 function loadVoices(): Promise<SpeechSynthesisVoice[]> {
   return new Promise((resolve) => {
     if (!isTtsSupported()) return resolve([]);
@@ -65,13 +65,76 @@ function loadVoices(): Promise<SpeechSynthesisVoice[]> {
   });
 }
 
+const FEMALE_NAME_HINTS = [
+  "female",
+  "woman",
+  "girl",
+  "samantha",
+  "victoria",
+  "karen",
+  "tessa",
+  "fiona",
+  "moira",
+  "veena",
+  "rishi", // some male, filtered below
+  "zira",
+  "hazel",
+  "susan",
+  "sara",
+  "ava",
+  "allison",
+  "kate",
+  "serena",
+  "joanna",
+  "amy",
+  "emma",
+  "salli",
+  "ivy",
+  "kendra",
+  "kimberly",
+  "nicole",
+  "raveena",
+  "aditi",
+  "shreya",
+  "google हिन्दी",
+  "google bangla",
+  "google বাংলা",
+  "google us english",
+  "google uk english female",
+  "microsoft zira",
+  "microsoft hazel",
+  "microsoft eva",
+  "microsoft heera",
+  "microsoft kalpana",
+];
+const MALE_HINTS = ["male", "man", "boy", "david", "mark", "george", "daniel", "alex", "fred", "ravi", "rishi", "guy", "matthew", "joey"];
+
+function isLikelyFemale(v: SpeechSynthesisVoice): boolean {
+  const name = (v.name || "").toLowerCase();
+  if (MALE_HINTS.some((h) => name.includes(h)) && !FEMALE_NAME_HINTS.some((h) => name.includes(h))) {
+    return false;
+  }
+  return FEMALE_NAME_HINTS.some((h) => name.includes(h));
+}
+
 function pickVoice(lang: string, voices: SpeechSynthesisVoice[]) {
-  const exact = voices.find((v) => v.lang?.toLowerCase() === lang.toLowerCase());
-  if (exact) return exact;
-  const prefix = lang.split("-")[0];
-  const partial = voices.find((v) => v.lang?.toLowerCase().startsWith(prefix.toLowerCase()));
-  if (partial) return partial;
-  return voices[0];
+  const langLower = lang.toLowerCase();
+  const prefix = langLower.split("-")[0];
+
+  const exactLang = voices.filter((v) => v.lang?.toLowerCase() === langLower);
+  const prefixLang = voices.filter((v) =>
+    v.lang?.toLowerCase().startsWith(prefix),
+  );
+
+  // Prefer female voice in exact lang, then prefix lang, then any female.
+  return (
+    exactLang.find(isLikelyFemale) ||
+    prefixLang.find(isLikelyFemale) ||
+    voices.find(isLikelyFemale) ||
+    exactLang[0] ||
+    prefixLang[0] ||
+    voices[0]
+  );
 }
 
 export async function speak(
@@ -91,7 +154,7 @@ export async function speak(
   const voice = pickVoice(lang, voices);
   if (voice) utter.voice = voice;
   utter.rate = 1.0;
-  utter.pitch = 1.05;
+  utter.pitch = 1.25; // slightly higher → more feminine
   utter.volume = 1.0;
   utter.onstart = () => opts.onStart?.();
   utter.onend = () => opts.onEnd?.();

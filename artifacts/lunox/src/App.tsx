@@ -15,11 +15,18 @@ import {
   ExternalLink,
   Brain,
   StopCircle,
+  Heart,
+  Smile,
+  Cat,
+  Frown,
+  Flame,
+  Zap,
 } from "lucide-react";
 import {
   callGemini,
   shouldUseSearch,
   type ChatTurn,
+  type Mood,
 } from "@/lib/gemini";
 import {
   cancelSpeech,
@@ -37,10 +44,12 @@ import {
   getHistory,
   getLanguage,
   getMemory,
+  getMood,
   getVoiceOn,
   setApiKey as saveApiKey,
   setHistory,
   setLanguage as saveLanguage,
+  setMood as saveMood,
   setVoiceOn as saveVoiceOn,
   type Language,
 } from "@/lib/storage";
@@ -52,11 +61,77 @@ type Message = ChatTurn & {
   sources?: { title: string; uri: string }[];
 };
 
-const langLabel: Record<Language, { en: string; bn: string }> = {
-  auto: { en: "Auto detect", bn: "Auto (যেটা বলবে সেটা)" },
-  "bn-BD": { en: "বাংলা (Bangla)", bn: "বাংলা" },
-  "en-US": { en: "English", bn: "English" },
+const langLabel: Record<Language, string> = {
+  auto: "Auto detect",
+  "bn-BD": "বাংলা (Bangla)",
+  "en-US": "English",
 };
+
+type MoodMeta = {
+  id: Mood;
+  label: string;
+  tagline: string;
+  Icon: typeof Heart;
+  hue: string; // tailwind-ish hue for accent ring
+  gradient: string; // background gradient class for orb tint
+};
+
+const MOODS: MoodMeta[] = [
+  {
+    id: "friendly",
+    label: "Friendly",
+    tagline: "best friend energy",
+    Icon: Smile,
+    hue: "from-sky-400 to-violet-400",
+    gradient:
+      "radial-gradient(circle at 30% 30%, hsl(195 95% 70% / .9), transparent 45%), radial-gradient(circle at 70% 70%, hsl(268 90% 70% / .85), transparent 50%), radial-gradient(circle at 50% 50%, hsl(220 90% 60%), hsl(245 80% 25%) 80%)",
+  },
+  {
+    id: "girlfriend",
+    label: "Girlfriend",
+    tagline: "shona, tumi kheyecho?",
+    Icon: Heart,
+    hue: "from-pink-400 to-rose-500",
+    gradient:
+      "radial-gradient(circle at 30% 30%, hsl(340 95% 78% / .9), transparent 45%), radial-gradient(circle at 70% 70%, hsl(310 90% 70% / .85), transparent 50%), radial-gradient(circle at 50% 50%, hsl(335 90% 60%), hsl(330 80% 25%) 80%)",
+  },
+  {
+    id: "pookie",
+    label: "Pookie",
+    tagline: "uwu cutie mode",
+    Icon: Cat,
+    hue: "from-fuchsia-400 to-pink-300",
+    gradient:
+      "radial-gradient(circle at 30% 30%, hsl(295 100% 85% / .95), transparent 45%), radial-gradient(circle at 70% 70%, hsl(325 95% 80% / .85), transparent 50%), radial-gradient(circle at 50% 50%, hsl(295 90% 70%), hsl(310 80% 35%) 80%)",
+  },
+  {
+    id: "rude",
+    label: "Rude",
+    tagline: "ugh, fine",
+    Icon: Frown,
+    hue: "from-amber-400 to-orange-500",
+    gradient:
+      "radial-gradient(circle at 30% 30%, hsl(35 95% 65% / .9), transparent 45%), radial-gradient(circle at 70% 70%, hsl(20 90% 55% / .85), transparent 50%), radial-gradient(circle at 50% 50%, hsl(25 90% 50%), hsl(15 60% 22%) 80%)",
+  },
+  {
+    id: "extreme",
+    label: "Extreme",
+    tagline: "sigma savage roast",
+    Icon: Zap,
+    hue: "from-red-500 to-yellow-400",
+    gradient:
+      "radial-gradient(circle at 30% 30%, hsl(50 100% 65% / .95), transparent 45%), radial-gradient(circle at 70% 70%, hsl(0 90% 55% / .9), transparent 50%), radial-gradient(circle at 50% 50%, hsl(15 95% 50%), hsl(0 70% 18%) 80%)",
+  },
+  {
+    id: "horny",
+    label: "Horny",
+    tagline: "naughty whisper mode",
+    Icon: Flame,
+    hue: "from-rose-500 to-purple-600",
+    gradient:
+      "radial-gradient(circle at 30% 30%, hsl(345 95% 70% / .95), transparent 45%), radial-gradient(circle at 70% 70%, hsl(280 90% 60% / .9), transparent 50%), radial-gradient(circle at 50% 50%, hsl(320 90% 50%), hsl(290 70% 18%) 80%)",
+  },
+];
 
 function uid() {
   return Math.random().toString(36).slice(2, 10);
@@ -79,8 +154,7 @@ function detectMemoryFact(userText: string): string | null {
     /^মনে রাখো\s+(.+)$/,
   ];
   for (const re of patterns) {
-    const m = t.match(re);
-    if (m) return t;
+    if (re.test(t)) return t;
   }
   return null;
 }
@@ -89,6 +163,7 @@ export default function App() {
   const [apiKey, setApiKeyState] = useState<string>(() => getApiKey());
   const [language, setLanguageState] = useState<Language>(() => getLanguage());
   const [voiceOn, setVoiceOnState] = useState<boolean>(() => getVoiceOn());
+  const [mood, setMoodState] = useState<Mood>(() => getMood());
   const [messages, setMessages] = useState<Message[]>(() =>
     getHistory().map((t) => ({ ...t, id: uid() })),
   );
@@ -98,6 +173,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(() => !getApiKey());
   const [tempKey, setTempKey] = useState("");
+  const [moodPickerOpen, setMoodPickerOpen] = useState(false);
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const listenSessionRef = useRef<{
@@ -108,13 +184,15 @@ export default function App() {
 
   const sttSupported = useMemo(() => isSpeechSupported(), []);
   const ttsSupported = useMemo(() => isTtsSupported(), []);
+  const moodMeta = useMemo(
+    () => MOODS.find((m) => m.id === mood) ?? MOODS[0],
+    [mood],
+  );
 
-  // Persist history
   useEffect(() => {
     setHistory(messages.map(({ role, text }) => ({ role, text })));
   }, [messages]);
 
-  // Auto scroll
   useEffect(() => {
     scrollRef.current?.scrollTo({
       top: scrollRef.current.scrollHeight,
@@ -122,7 +200,6 @@ export default function App() {
     });
   }, [messages, interim, status]);
 
-  // Cleanup on unmount
   useEffect(() => {
     return () => {
       try {
@@ -137,8 +214,15 @@ export default function App() {
   function recognitionLang(): string {
     if (language === "bn-BD") return "bn-BD";
     if (language === "en-US") return "en-US";
-    // auto: bias to bn-BD for Bangladeshi user; many engines still recognize english
     return "bn-BD";
+  }
+
+  function changeMood(next: Mood) {
+    setMoodState(next);
+    saveMood(next);
+    setMoodPickerOpen(false);
+    cancelSpeech();
+    if (status === "speaking") setStatus("idle");
   }
 
   async function handleUserMessage(rawText: string) {
@@ -157,7 +241,6 @@ export default function App() {
     setInput("");
     setStatus("thinking");
 
-    // Lightweight self-training: capture obvious personal facts locally
     const fact = detectMemoryFact(text);
     if (fact) addMemoryFact(fact);
 
@@ -184,7 +267,10 @@ export default function App() {
       ];
 
       const useSearch = shouldUseSearch(text);
-      const res = await callGemini(apiKey, history, text, { useSearch });
+      const res = await callGemini(apiKey, history, text, {
+        useSearch,
+        mood,
+      });
 
       const modelMsg: Message = {
         id: uid(),
@@ -315,11 +401,13 @@ export default function App() {
           : "";
 
   const statusLabel: Record<Status, string> = {
-    idle: "Tap the orb or type to talk to me",
+    idle: "Tap the orb or type — I'm here",
     listening: "Listening… তোমার কথা শুনছি",
     thinking: "Thinking… একটু ভাবতে দাও",
     speaking: "Speaking… বলছি",
   };
+
+  const MoodIcon = moodMeta.Icon;
 
   return (
     <div className="relative min-h-dvh w-full overflow-hidden">
@@ -341,6 +429,14 @@ export default function App() {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          <button
+            onClick={() => setMoodPickerOpen(true)}
+            className={`h-10 px-3 rounded-full glass hover:bg-white/10 transition flex items-center gap-1.5 text-xs font-medium bg-gradient-to-r ${moodMeta.hue} text-white shadow-md`}
+            title="Change mood"
+          >
+            <MoodIcon className="h-3.5 w-3.5" />
+            <span>{moodMeta.label}</span>
+          </button>
           <button
             onClick={() => {
               const next = !voiceOn;
@@ -381,6 +477,7 @@ export default function App() {
               else startListening();
             }}
             className="orb-core relative h-44 w-44 sm:h-56 sm:w-56 rounded-full glow-primary transition-transform active:scale-95 cursor-pointer focus:outline-none focus:ring-4 focus:ring-primary/40"
+            style={{ background: moodMeta.gradient }}
             aria-label="Talk to LUNOX"
           >
             <span className="absolute inset-0 flex items-center justify-center">
@@ -405,8 +502,14 @@ export default function App() {
           </button>
         </div>
 
+        {/* Mood tagline */}
+        <div className="mt-4 inline-flex items-center gap-1.5 text-xs px-3 py-1 rounded-full glass text-foreground/80">
+          <MoodIcon className="h-3 w-3" />
+          <span className="lowercase tracking-wide">{moodMeta.tagline}</span>
+        </div>
+
         {/* Status / interim */}
-        <div className="mt-6 min-h-[2.25rem] text-center px-4">
+        <div className="mt-5 min-h-[2.25rem] text-center px-4">
           {status === "listening" && interim ? (
             <p className="text-base sm:text-lg font-medium bangla">
               <span className="text-foreground">{interim}</span>
@@ -423,10 +526,10 @@ export default function App() {
         {/* Conversation */}
         <div
           ref={scrollRef}
-          className="mt-8 w-full max-h-[44vh] overflow-y-auto scrollbar-thin space-y-3 pr-1"
+          className="mt-6 w-full max-h-[44vh] overflow-y-auto scrollbar-thin space-y-3 pr-1"
         >
           {messages.length === 0 && status === "idle" && !interim ? (
-            <EmptyState onSuggest={(t) => void handleUserMessage(t)} />
+            <EmptyState mood={mood} onSuggest={(t) => void handleUserMessage(t)} />
           ) : null}
 
           {messages.map((m) => (
@@ -540,6 +643,68 @@ export default function App() {
         </div>
       </div>
 
+      {/* Mood picker */}
+      {moodPickerOpen ? (
+        <div
+          className="fixed inset-0 z-30 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm fade-in"
+          onClick={() => setMoodPickerOpen(false)}
+        >
+          <div
+            className="w-full max-w-lg glass rounded-2xl p-6 relative"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              className="absolute top-3 right-3 h-8 w-8 rounded-full hover:bg-white/10 transition flex items-center justify-center text-muted-foreground"
+              onClick={() => setMoodPickerOpen(false)}
+              aria-label="Close mood picker"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <h2 className="font-display text-lg font-semibold mb-1">
+              Pick LUNOX's mood
+            </h2>
+            <p className="text-xs text-muted-foreground mb-5">
+              I'll change my whole vibe based on what you choose.
+            </p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              {MOODS.map((m) => {
+                const Icon = m.Icon;
+                const active = m.id === mood;
+                return (
+                  <button
+                    key={m.id}
+                    onClick={() => changeMood(m.id)}
+                    className={`relative text-left rounded-xl p-3 transition border ${
+                      active
+                        ? "border-white/50 bg-white/10 ring-2 ring-white/30"
+                        : "border-white/10 bg-white/5 hover:bg-white/10"
+                    }`}
+                  >
+                    <div
+                      className={`h-8 w-8 rounded-full mb-2 bg-gradient-to-br ${m.hue} flex items-center justify-center shadow`}
+                    >
+                      <Icon className="h-4 w-4 text-white" />
+                    </div>
+                    <div className="text-sm font-semibold text-foreground">
+                      {m.label}
+                    </div>
+                    <div className="text-[11px] text-muted-foreground mt-0.5">
+                      {m.tagline}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-4 leading-relaxed">
+              Note: Google's safety filter may still tone down the spiciest stuff
+              in <span className="font-semibold">Extreme</span> and{" "}
+              <span className="font-semibold">Horny</span> modes — I push as hard
+              as I can but some things get blocked at their end.
+            </p>
+          </div>
+        </div>
+      ) : null}
+
       {/* Settings panel */}
       {settingsOpen ? (
         <div
@@ -570,7 +735,7 @@ export default function App() {
                 : "Welcome 💜 Add your Gemini API key to wake LUNOX."}
             </p>
 
-            <label className="block text-xs font-medium text-foreground/80 mb-1.5 flex items-center gap-1.5">
+            <label className="text-xs font-medium text-foreground/80 mb-1.5 flex items-center gap-1.5">
               <KeyRound className="h-3.5 w-3.5" /> Gemini API Key
             </label>
             <input
@@ -593,7 +758,7 @@ export default function App() {
               . Stored only in your browser.
             </p>
 
-            <label className="block text-xs font-medium text-foreground/80 mt-5 mb-1.5 flex items-center gap-1.5">
+            <label className="text-xs font-medium text-foreground/80 mt-5 mb-1.5 flex items-center gap-1.5">
               <Globe className="h-3.5 w-3.5" /> Voice input language
             </label>
             <div className="grid grid-cols-3 gap-1.5">
@@ -607,14 +772,14 @@ export default function App() {
                       : "bg-white/5 border-white/10 hover:bg-white/10 text-foreground/80"
                   }`}
                 >
-                  {langLabel[l].en}
+                  {langLabel[l]}
                 </button>
               ))}
             </div>
 
             <label className="mt-5 flex items-center justify-between cursor-pointer">
               <span className="text-xs font-medium text-foreground/80 flex items-center gap-1.5">
-                <Volume2 className="h-3.5 w-3.5" /> Speak responses out loud
+                <Volume2 className="h-3.5 w-3.5" /> Speak responses out loud (female voice)
               </span>
               <span
                 className={`relative inline-flex h-5 w-9 items-center rounded-full transition ${
@@ -665,13 +830,53 @@ export default function App() {
   );
 }
 
-function EmptyState({ onSuggest }: { onSuggest: (t: string) => void }) {
-  const suggestions = [
+const MOOD_SUGGESTIONS: Record<Mood, string[]> = {
+  friendly: [
     "Hi LUNOX, tumi kemon acho?",
-    "আজকের আবহাওয়া কেমন ঢাকায়?",
+    "আজ amake ektu motivate koro",
     "Help me plan my day",
-    "এই সপ্তাহের latest tech news বলো",
-  ];
+    "Recommend a movie tonight",
+  ],
+  girlfriend: [
+    "Jaan, ami onek tired aaj",
+    "Tumi amake miss koro?",
+    "Goodnight bolo amake",
+    "Ami ki khabo bolo to",
+  ],
+  pookie: [
+    "Heyyy pookie 🥺",
+    "Tell me something cute",
+    "Aww ami sad ektu",
+    "Sing me a happy line",
+  ],
+  rude: [
+    "Bolo to ki kortesi ami life e",
+    "Roast my Monday",
+    "Why am I like this",
+    "Ami kemon manush?",
+  ],
+  extreme: [
+    "Roast me hard",
+    "Amar ekta gali dao",
+    "I made a stupid decision today",
+    "Brutal honesty please",
+  ],
+  horny: [
+    "Tumi ki korcho ekhon",
+    "Whisper something",
+    "Tease me a little",
+    "Tell me I'm cute",
+  ],
+};
+
+function EmptyState({
+  mood,
+  onSuggest,
+}: {
+  mood: Mood;
+  onSuggest: (t: string) => void;
+}) {
+  const suggestions = MOOD_SUGGESTIONS[mood];
   return (
     <div className="text-center py-6 fade-in">
       <p className="text-sm text-muted-foreground mb-4">

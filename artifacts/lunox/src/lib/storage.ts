@@ -1,4 +1,4 @@
-import type { ChatTurn } from "./gemini";
+import type { ChatTurn, Mood } from "./gemini";
 
 const KEYS = {
   apiKey: "lunox.apiKey",
@@ -6,6 +6,7 @@ const KEYS = {
   voiceOn: "lunox.voiceOn",
   history: "lunox.history",
   memory: "lunox.memory",
+  mood: "lunox.mood",
 };
 
 export type Language = "auto" | "bn-BD" | "en-US";
@@ -32,6 +33,22 @@ export function setVoiceOn(on: boolean) {
   localStorage.setItem(KEYS.voiceOn, String(on));
 }
 
+const VALID_MOODS: Mood[] = [
+  "friendly",
+  "girlfriend",
+  "pookie",
+  "rude",
+  "extreme",
+  "horny",
+];
+export function getMood(): Mood {
+  const m = localStorage.getItem(KEYS.mood) as Mood | null;
+  return m && VALID_MOODS.includes(m) ? m : "friendly";
+}
+export function setMood(m: Mood) {
+  localStorage.setItem(KEYS.mood, m);
+}
+
 export function getHistory(): ChatTurn[] {
   try {
     const raw = localStorage.getItem(KEYS.history);
@@ -47,7 +64,6 @@ export function getHistory(): ChatTurn[] {
   }
 }
 export function setHistory(history: ChatTurn[]) {
-  // Keep last 60 turns to avoid runaway storage
   const trimmed = history.slice(-60);
   localStorage.setItem(KEYS.history, JSON.stringify(trimmed));
 }
@@ -56,7 +72,7 @@ export function clearHistory() {
 }
 
 export type Memory = {
-  facts: string[]; // things LUNOX learned about the user
+  facts: string[];
 };
 export function getMemory(): Memory {
   try {
