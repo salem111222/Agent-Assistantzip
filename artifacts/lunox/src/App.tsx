@@ -36,6 +36,7 @@ import {
   speak,
   type SpeechRecognitionLike,
 } from "@/lib/speech";
+import { fetchWeather, weatherEmoji, type WeatherInfo } from "@/lib/weather";
 import {
   addMemoryFact,
   clearHistory,
@@ -418,33 +419,38 @@ export default function App() {
 
   const MoodIcon = moodMeta.Icon;
 
+  const isExtreme = mood === "extreme";
+
   return (
-    <div className="relative min-h-dvh w-full overflow-hidden">
+    <div
+      className={`relative min-h-dvh w-full overflow-hidden ${isExtreme ? "theme-extreme" : ""}`}
+    >
       <div className="starfield" aria-hidden />
+      {isExtreme ? <div className="extreme-overlay" aria-hidden /> : null}
 
       {/* Top bar */}
-      <header className="relative z-10 flex items-center justify-between px-5 sm:px-8 pt-5 pb-2">
-        <div className="flex items-center gap-3">
-          <div className="relative h-10 w-10 rounded-full glass glow-primary flex items-center justify-center">
-            <Sparkles className="h-5 w-5 text-white/90" />
+      <header className="relative z-10 flex items-center justify-between gap-2 px-3 sm:px-8 pt-4 sm:pt-5 pb-2">
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <div className="relative h-9 w-9 sm:h-10 sm:w-10 rounded-full glass glow-primary flex items-center justify-center shrink-0">
+            <Sparkles className="h-4.5 w-4.5 sm:h-5 sm:w-5 text-white/90" />
           </div>
-          <div className="leading-tight">
-            <div className="font-display font-bold tracking-wider text-xl text-gradient">
+          <div className="leading-tight min-w-0">
+            <div className="font-display font-bold tracking-wider text-lg sm:text-xl text-gradient">
               LUNOX
             </div>
-            <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+            <div className="text-[10px] sm:text-[11px] uppercase tracking-[0.18em] text-muted-foreground truncate">
               by REDOM
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             onClick={() => setMoodPickerOpen(true)}
-            className={`h-10 px-3 rounded-full glass hover:bg-white/10 transition flex items-center gap-1.5 text-xs font-medium bg-gradient-to-r ${moodMeta.hue} text-white shadow-md`}
+            className={`h-9 sm:h-10 px-2.5 sm:px-3 rounded-full glass hover:bg-white/10 transition flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-medium bg-gradient-to-r ${moodMeta.hue} text-white shadow-md`}
             title="Change mood"
           >
             <MoodIcon className="h-3.5 w-3.5" />
-            <span>{moodMeta.label}</span>
+            <span className="hidden xs:inline sm:inline">{moodMeta.label}</span>
           </button>
           <button
             onClick={() => {
@@ -469,6 +475,9 @@ export default function App() {
           </button>
         </div>
       </header>
+
+      {/* Live HUD: date / time / temperature */}
+      <LiveHUD />
 
       {/* Main content */}
       <main className="relative z-10 mx-auto flex w-full max-w-3xl flex-col items-center px-4 sm:px-6 pb-32">
@@ -502,7 +511,9 @@ export default function App() {
               ) : status === "speaking" ? (
                 <Volume2 className="h-9 w-9 text-white" />
               ) : (
-                <Mic className="h-10 w-10 text-white drop-shadow" />
+                <span className="orb-name font-display font-extrabold tracking-[0.22em] text-white text-2xl sm:text-3xl drop-shadow-[0_2px_18px_rgba(255,255,255,0.45)] select-none">
+                  LUNOX
+                </span>
               )}
             </span>
           </button>
@@ -914,6 +925,79 @@ const MOOD_SUGGESTIONS: Record<Mood, string[]> = {
     "Tell me I'm cute",
   ],
 };
+
+function LiveHUD() {
+  const [now, setNow] = useState(() => new Date());
+  const [weather, setWeather] = useState<WeatherInfo | null>(null);
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchWeather().then((w) => {
+      if (!cancelled) setWeather(w);
+    });
+    const id = setInterval(
+      () => {
+        fetchWeather().then((w) => {
+          if (!cancelled && w) setWeather(w);
+        });
+      },
+      15 * 60 * 1000,
+    );
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, []);
+
+  const dateStr = now.toLocaleDateString(undefined, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
+  const timeStr = now.toLocaleTimeString(undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+  });
+  const seconds = now.getSeconds();
+
+  return (
+    <div className="relative z-10 px-3 sm:px-8 -mt-1">
+      <div className="mx-auto max-w-3xl flex items-center justify-center sm:justify-end gap-1.5 sm:gap-2 flex-wrap">
+        <div className="hud-chip">
+          <span className="hud-dot bg-sky-400" />
+          <span className="hud-label">DATE</span>
+          <span className="hud-value">{dateStr}</span>
+        </div>
+        <div className="hud-chip">
+          <span
+            className="hud-dot bg-emerald-400"
+            style={{ opacity: seconds % 2 === 0 ? 1 : 0.35 }}
+          />
+          <span className="hud-label">TIME</span>
+          <span className="hud-value font-mono tracking-wider tabular-nums">
+            {timeStr}
+          </span>
+        </div>
+        <div className="hud-chip">
+          <span className="hud-emoji animate-pulse-slow">
+            {weatherEmoji(weather?.code)}
+          </span>
+          <span className="hud-label">TEMP</span>
+          <span className="hud-value">
+            {weather ? `${Math.round(weather.tempC)}°C` : "—"}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function EmptyState({
   mood,
