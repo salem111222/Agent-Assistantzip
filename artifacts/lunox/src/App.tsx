@@ -46,6 +46,7 @@ import {
   getMemory,
   getMood,
   getVoiceOn,
+  maskApiKey,
   setApiKey as saveApiKey,
   setHistory,
   setLanguage as saveLanguage,
@@ -173,6 +174,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(() => !getApiKey());
   const [tempKey, setTempKey] = useState("");
+  const [showKeyInput, setShowKeyInput] = useState<boolean>(() => !getApiKey());
   const [moodPickerOpen, setMoodPickerOpen] = useState(false);
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
@@ -383,7 +385,14 @@ export default function App() {
     saveVoiceOn(voiceOn);
     setSettingsOpen(false);
     setTempKey("");
+    setShowKeyInput(false);
     setError(null);
+  }
+
+  function openSettings() {
+    setTempKey("");
+    setShowKeyInput(!apiKey);
+    setSettingsOpen(true);
   }
 
   const onSubmitText = (e: React.FormEvent) => {
@@ -451,10 +460,7 @@ export default function App() {
             {voiceOn ? <Volume2 className="h-4.5 w-4.5" /> : <VolumeX className="h-4.5 w-4.5" />}
           </button>
           <button
-            onClick={() => {
-              setTempKey("");
-              setSettingsOpen(true);
-            }}
+            onClick={openSettings}
             className="h-10 w-10 rounded-full glass hover:bg-white/5 transition flex items-center justify-center text-foreground/80"
             title="Settings"
             aria-label="Open settings"
@@ -738,13 +744,53 @@ export default function App() {
             <label className="text-xs font-medium text-foreground/80 mb-1.5 flex items-center gap-1.5">
               <KeyRound className="h-3.5 w-3.5" /> Gemini API Key
             </label>
-            <input
-              type="password"
-              value={tempKey}
-              onChange={(e) => setTempKey(e.target.value)}
-              placeholder={apiKey ? "•••••••• (saved) — paste new to replace" : "AIza…"}
-              className="w-full bg-input border border-border rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/50 transition"
-            />
+
+            {apiKey && !showKeyInput ? (
+              <div className="flex items-center justify-between gap-2 bg-emerald-500/10 border border-emerald-400/30 rounded-lg px-3 py-2.5">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="h-2 w-2 rounded-full bg-emerald-400 shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-emerald-200">
+                      Saved ✓
+                    </div>
+                    <div className="text-[11px] text-emerald-200/70 font-mono truncate">
+                      {maskApiKey(apiKey)}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowKeyInput(true)}
+                  className="text-[11px] px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/15 transition text-foreground/90 shrink-0"
+                >
+                  Replace
+                </button>
+              </div>
+            ) : (
+              <>
+                <input
+                  type="password"
+                  value={tempKey}
+                  onChange={(e) => setTempKey(e.target.value)}
+                  placeholder={apiKey ? "Paste new key to replace…" : "AIza…"}
+                  className="w-full bg-input border border-border rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/50 transition"
+                  autoFocus
+                />
+                {apiKey ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowKeyInput(false);
+                      setTempKey("");
+                    }}
+                    className="text-[11px] text-muted-foreground mt-1.5 hover:text-foreground transition"
+                  >
+                    Cancel — keep current key
+                  </button>
+                ) : null}
+              </>
+            )}
+
             <p className="text-[11px] text-muted-foreground mt-1.5">
               Get one free at{" "}
               <a
@@ -755,7 +801,7 @@ export default function App() {
               >
                 aistudio.google.com/app/apikey
               </a>
-              . Stored only in your browser.
+              . Stored only in your browser — won't be asked again.
             </p>
 
             <label className="text-xs font-medium text-foreground/80 mt-5 mb-1.5 flex items-center gap-1.5">

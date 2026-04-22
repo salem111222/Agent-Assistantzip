@@ -11,11 +11,59 @@ const KEYS = {
 
 export type Language = "auto" | "bn-BD" | "en-US";
 
+function safeGet(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    try {
+      return sessionStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  }
+}
+function safeSet(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // ignore
+  }
+  try {
+    sessionStorage.setItem(key, value);
+  } catch {
+    // ignore
+  }
+}
+function safeRemove(key: string) {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // ignore
+  }
+  try {
+    sessionStorage.removeItem(key);
+  } catch {
+    // ignore
+  }
+}
+
 export function getApiKey(): string {
-  return localStorage.getItem(KEYS.apiKey) ?? "";
+  // Prefer localStorage, fallback to sessionStorage
+  const ls = safeGet(KEYS.apiKey);
+  if (ls) return ls;
+  try {
+    return sessionStorage.getItem(KEYS.apiKey) ?? "";
+  } catch {
+    return "";
+  }
 }
 export function setApiKey(key: string) {
-  localStorage.setItem(KEYS.apiKey, key.trim());
+  safeSet(KEYS.apiKey, key.trim());
+}
+export function maskApiKey(key: string): string {
+  if (!key) return "";
+  if (key.length <= 10) return "••••" + key.slice(-3);
+  return key.slice(0, 4) + "••••••••" + key.slice(-4);
 }
 
 export function getLanguage(): Language {
@@ -68,7 +116,7 @@ export function setHistory(history: ChatTurn[]) {
   localStorage.setItem(KEYS.history, JSON.stringify(trimmed));
 }
 export function clearHistory() {
-  localStorage.removeItem(KEYS.history);
+  safeRemove(KEYS.history);
 }
 
 export type Memory = {
@@ -96,5 +144,5 @@ export function addMemoryFact(fact: string) {
   }
 }
 export function clearMemory() {
-  localStorage.removeItem(KEYS.memory);
+  safeRemove(KEYS.memory);
 }
