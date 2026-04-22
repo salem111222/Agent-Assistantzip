@@ -1,0 +1,179 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+
+  --font-sans: 'Inter', 'Hind Siliguri', system-ui, sans-serif;
+  --font-display: 'Space Grotesk', 'Hind Siliguri', system-ui, sans-serif;
+  --font-bangla: 'Hind Siliguri', 'Noto Sans Bengali', system-ui, sans-serif;
+
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+}
+
+:root {
+  --background: 240 24% 6%;
+  --foreground: 250 30% 96%;
+  --border: 250 20% 18%;
+  --input: 250 20% 14%;
+  --ring: 268 85% 65%;
+  --card: 245 25% 9%;
+  --card-foreground: 250 30% 96%;
+  --primary: 268 85% 65%;
+  --primary-foreground: 250 30% 98%;
+  --muted: 245 20% 12%;
+  --muted-foreground: 250 14% 65%;
+  --accent: 195 90% 60%;
+  --accent-foreground: 245 30% 10%;
+  --destructive: 0 75% 60%;
+  --destructive-foreground: 0 0% 98%;
+}
+
+@layer base {
+  * { @apply border-border; }
+  html, body, #root { height: 100%; }
+  body {
+    @apply font-sans antialiased text-foreground;
+    background:
+      radial-gradient(ellipse at top, hsl(268 60% 14%) 0%, transparent 55%),
+      radial-gradient(ellipse at bottom, hsl(195 50% 12%) 0%, transparent 55%),
+      hsl(var(--background));
+    background-attachment: fixed;
+    overflow-x: hidden;
+  }
+  :lang(bn), .bangla { font-family: var(--font-bangla); }
+}
+
+@layer utilities {
+  .glass {
+    background: linear-gradient(180deg, hsl(245 30% 12% / .7), hsl(245 30% 8% / .65));
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    border: 1px solid hsl(250 30% 100% / .08);
+  }
+  .glow-primary {
+    box-shadow:
+      0 0 0 1px hsl(268 85% 70% / .35),
+      0 0 30px -5px hsl(268 85% 60% / .55),
+      0 0 80px -10px hsl(268 85% 55% / .35);
+  }
+  .text-gradient {
+    background: linear-gradient(135deg, hsl(268 90% 78%) 0%, hsl(195 95% 70%) 50%, hsl(310 85% 75%) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .scrollbar-thin::-webkit-scrollbar { width: 6px; }
+  .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background: hsl(250 20% 25%);
+    border-radius: 999px;
+  }
+}
+
+/* Orb animations */
+@keyframes orb-pulse {
+  0%, 100% { transform: scale(1); filter: hue-rotate(0deg); }
+  50% { transform: scale(1.04); filter: hue-rotate(15deg); }
+}
+@keyframes orb-spin-slow { to { transform: rotate(360deg); } }
+@keyframes orb-spin-rev { to { transform: rotate(-360deg); } }
+@keyframes float-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes wave {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.orb-core {
+  background:
+    radial-gradient(circle at 30% 30%, hsl(310 95% 80% / .9), transparent 45%),
+    radial-gradient(circle at 70% 70%, hsl(195 95% 65% / .85), transparent 50%),
+    radial-gradient(circle at 50% 50%, hsl(268 90% 60%), hsl(245 80% 25%) 80%);
+  animation: orb-pulse 4s ease-in-out infinite;
+}
+.orb-ring {
+  border: 1px dashed hsl(268 85% 75% / .3);
+  animation: orb-spin-slow 18s linear infinite;
+}
+.orb-ring-2 {
+  border: 1px dashed hsl(195 90% 70% / .25);
+  animation: orb-spin-rev 24s linear infinite;
+}
+.orb-listening .orb-core {
+  animation: orb-pulse 1.1s ease-in-out infinite;
+  box-shadow:
+    0 0 60px hsl(310 90% 65% / .55),
+    0 0 140px hsl(195 90% 55% / .35);
+}
+.orb-thinking .orb-core {
+  animation: orb-pulse 2s ease-in-out infinite;
+  filter: saturate(1.4);
+}
+.orb-speaking .orb-core {
+  animation: orb-pulse .7s ease-in-out infinite;
+  box-shadow:
+    0 0 80px hsl(268 90% 65% / .65),
+    0 0 160px hsl(310 90% 60% / .35);
+}
+
+.fade-in { animation: float-up .35s ease-out both; }
+
+.wave-bar {
+  display: inline-block;
+  width: 3px;
+  margin: 0 1.5px;
+  background: linear-gradient(to top, hsl(268 90% 65%), hsl(195 95% 70%));
+  border-radius: 999px;
+  animation: wave 1s ease-in-out infinite;
+}
+
+.shimmer-text {
+  background: linear-gradient(90deg, hsl(250 20% 50%) 0%, hsl(250 30% 95%) 50%, hsl(250 20% 50%) 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 2.2s linear infinite;
+}
+
+.starfield {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(1px 1px at 12% 22%, hsl(0 0% 100% / .7), transparent 60%),
+    radial-gradient(1px 1px at 82% 18%, hsl(0 0% 100% / .5), transparent 60%),
+    radial-gradient(1px 1px at 30% 70%, hsl(0 0% 100% / .6), transparent 60%),
+    radial-gradient(1px 1px at 65% 80%, hsl(0 0% 100% / .4), transparent 60%),
+    radial-gradient(1.5px 1.5px at 48% 35%, hsl(268 90% 80% / .8), transparent 60%),
+    radial-gradient(1.5px 1.5px at 90% 60%, hsl(195 90% 80% / .7), transparent 60%),
+    radial-gradient(1px 1px at 8% 88%, hsl(0 0% 100% / .5), transparent 60%),
+    radial-gradient(1px 1px at 58% 12%, hsl(0 0% 100% / .55), transparent 60%);
+  z-index: 0;
+}
