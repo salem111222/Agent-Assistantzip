@@ -36,7 +36,6 @@ import {
   speak,
   type SpeechRecognitionLike,
 } from "@/lib/speech";
-import { fetchWeather, weatherEmoji, type WeatherInfo } from "@/lib/weather";
 import {
   addMemoryFact,
   clearHistory,
@@ -935,30 +934,10 @@ const MOOD_SUGGESTIONS: Record<Mood, string[]> = {
 
 function LiveHUD() {
   const [now, setNow] = useState(() => new Date());
-  const [weather, setWeather] = useState<WeatherInfo | null>(null);
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(id);
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetchWeather().then((w) => {
-      if (!cancelled) setWeather(w);
-    });
-    const id = setInterval(
-      () => {
-        fetchWeather().then((w) => {
-          if (!cancelled && w) setWeather(w);
-        });
-      },
-      15 * 60 * 1000,
-    );
-    return () => {
-      cancelled = true;
-      clearInterval(id);
-    };
   }, []);
 
   const dateStr = now.toLocaleDateString(undefined, {
@@ -990,15 +969,6 @@ function LiveHUD() {
           <span className="hud-label">TIME</span>
           <span className="hud-value font-mono tracking-wider tabular-nums">
             {timeStr}
-          </span>
-        </div>
-        <div className="hud-chip">
-          <span className="hud-emoji animate-pulse-slow">
-            {weatherEmoji(weather?.code)}
-          </span>
-          <span className="hud-label">TEMP</span>
-          <span className="hud-value">
-            {weather ? `${Math.round(weather.tempC)}°C` : "—"}
           </span>
         </div>
       </div>
