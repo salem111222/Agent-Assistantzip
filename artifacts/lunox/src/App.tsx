@@ -545,16 +545,11 @@ export default function App() {
           </button>
           <button
             onClick={() => setHistoryOpen(true)}
-            className="h-10 w-10 rounded-full glass hover:bg-white/5 transition flex items-center justify-center text-foreground/80 relative"
+            className="h-10 w-10 rounded-full glass hover:bg-white/5 transition flex items-center justify-center text-foreground/80"
             title="Chats"
             aria-label="Open chat history"
           >
             <MoreVertical className="h-4.5 w-4.5" />
-            {sessions.length > 1 ? (
-              <span className="absolute -top-0.5 -right-0.5 h-4 min-w-[1rem] px-1 rounded-full bg-primary text-primary-foreground text-[9px] font-bold flex items-center justify-center">
-                {sessions.length}
-              </span>
-            ) : null}
           </button>
         </div>
       </header>
