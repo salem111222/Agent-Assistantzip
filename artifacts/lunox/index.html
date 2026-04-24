@@ -9,6 +9,41 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <style>
+      iframe[src*="replit.com/public/images/replit-badge"],
+      iframe[src*="replit.com/badge"],
+      a[href*="replit.com/@"][href*="badge"],
+      a[href*="replit.com/refer"],
+      #replit-badge,
+      .replit-badge,
+      [class*="replit-badge" i],
+      [id*="replit-badge" i],
+      [class*="replit-dev-banner" i],
+      [id*="replit-dev-banner" i] {
+        display: none !important;
+        visibility: hidden !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+      }
+    </style>
+    <script>
+      (function () {
+        var hide = function () {
+          var nodes = document.querySelectorAll(
+            'iframe[src*="replit.com"], a[href*="replit.com/@"], a[href*="replit.com/refer"], [id*="replit-badge" i], [class*="replit-badge" i], [id*="replit-dev-banner" i], [class*="replit-dev-banner" i]'
+          );
+          nodes.forEach(function (n) {
+            n.style.display = "none";
+            n.remove && n.remove();
+          });
+        };
+        hide();
+        new MutationObserver(hide).observe(document.documentElement, {
+          childList: true,
+          subtree: true,
+        });
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
