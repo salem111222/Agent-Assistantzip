@@ -45,6 +45,7 @@ import {
   createSession,
   deleteSession,
   getApiKey,
+  getBnOnly,
   getCurrentSessionId,
   getLanguage,
   getMemory,
@@ -55,6 +56,7 @@ import {
   maskApiKey,
   saveSessionMessages,
   setApiKey as saveApiKey,
+  setBnOnly as saveBnOnly,
   setCurrentSessionId,
   setLanguage as saveLanguage,
   setMood as saveMood,
@@ -172,6 +174,7 @@ export default function App() {
   const [apiKey, setApiKeyState] = useState<string>(() => getApiKey());
   const [language, setLanguageState] = useState<Language>(() => getLanguage());
   const [voiceOn, setVoiceOnState] = useState<boolean>(() => getVoiceOn());
+  const [bnOnly, setBnOnlyState] = useState<boolean>(() => getBnOnly());
   const [mood, setMoodState] = useState<Mood>(() => getMood());
 
   const [sessionId, setSessionId] = useState<string>(() => {
@@ -295,6 +298,7 @@ export default function App() {
       const res = await callGemini(apiKey, history, text, {
         useSearch,
         mood,
+        bnOnly,
       });
 
       const modelMsg: Message = {
@@ -1029,6 +1033,33 @@ export default function App() {
                 <span
                   className={`inline-block h-4 w-4 transform rounded-full bg-white transition ${
                     voiceOn ? "translate-x-4" : "translate-x-0.5"
+                  }`}
+                />
+              </span>
+            </label>
+
+            <label className="mt-3 flex items-center justify-between cursor-pointer">
+              <span className="text-xs font-medium text-foreground/80 flex flex-col">
+                <span className="flex items-center gap-1.5">
+                  <Globe className="h-3.5 w-3.5" /> শুধু বাংলায় উত্তর দাও (Bangla only)
+                </span>
+                <span className="text-[10px] text-muted-foreground mt-0.5 ml-5">
+                  English/Banglish লিখলেও বাংলা অক্ষরে reply দেবে
+                </span>
+              </span>
+              <span
+                className={`relative inline-flex h-5 w-9 items-center rounded-full transition shrink-0 ${
+                  bnOnly ? "bg-primary" : "bg-white/15"
+                }`}
+                onClick={() => {
+                  const next = !bnOnly;
+                  setBnOnlyState(next);
+                  saveBnOnly(next);
+                }}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition ${
+                    bnOnly ? "translate-x-4" : "translate-x-0.5"
                   }`}
                 />
               </span>

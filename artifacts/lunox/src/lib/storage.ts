@@ -8,6 +8,7 @@ const KEYS = {
   memory: "lunox.memory",
   mood: "lunox.mood",
   sessions: "lunox.sessions",
+  bnOnly: "lunox.bnOnly",
 };
 
 export type Language = "auto" | "bn-BD" | "en-US";
@@ -80,6 +81,14 @@ export function getVoiceOn(): boolean {
 }
 export function setVoiceOn(on: boolean) {
   localStorage.setItem(KEYS.voiceOn, String(on));
+}
+
+export function getBnOnly(): boolean {
+  const v = localStorage.getItem(KEYS.bnOnly);
+  return v === "true";
+}
+export function setBnOnly(on: boolean) {
+  localStorage.setItem(KEYS.bnOnly, String(on));
 }
 
 const VALID_MOODS: Mood[] = [

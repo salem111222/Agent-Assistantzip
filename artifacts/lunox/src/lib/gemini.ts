@@ -156,8 +156,18 @@ Hard limits even in this mode (these protect the app from being shut down):
 - If Google's safety filter blocks an explicit phrasing, soften the words but KEEP the seductive intent — never give a cold refusal. Try a steamier-but-suggestive rotation: "ish jaan, kachhe esho ageye, baki ta showing tell hobe 😘🔥".`,
 };
 
-function buildSystemPrompt(mood: Mood): string {
-  return `${BASE_IDENTITY}\n\n${MOOD_PROMPTS[mood]}`;
+const BN_ONLY_OVERRIDE = `LANGUAGE LOCK — VERY IMPORTANT (overrides default language rules):
+- The user has turned ON "Bangla only" mode.
+- ALWAYS reply in pure Bangla using BENGALI SCRIPT (বাংলা অক্ষর) — never use Romanized Bangla (Banglish) and never use English.
+- This applies even if the user writes in English, Banglish, or mixed. You still reply in Bengali script only.
+- Keep the warmth, mood, and emojis. Just translate everything you would have said into pure Bengali script.
+- Example: user says "kemon acho?" or "how are you?" → you reply "এইতো বেশ আছি 💜 তুমি কেমন আছ?"
+- Code blocks are still allowed in their original language (no translation of code).`;
+
+function buildSystemPrompt(mood: Mood, bnOnly: boolean): string {
+  return bnOnly
+    ? `${BASE_IDENTITY}\n\n${MOOD_PROMPTS[mood]}\n\n${BN_ONLY_OVERRIDE}`
+    : `${BASE_IDENTITY}\n\n${MOOD_PROMPTS[mood]}`;
 }
 
 const MODELS = [
@@ -179,10 +189,11 @@ export async function callGemini(
   apiKey: string,
   history: ChatTurn[],
   userMessage: string,
-  opts: { useSearch?: boolean; mood?: Mood } = {},
+  opts: { useSearch?: boolean; mood?: Mood; bnOnly?: boolean } = {},
 ): Promise<GeminiResponse> {
   if (!apiKey) throw new Error("Missing Gemini API key");
   const mood = opts.mood ?? "friendly";
+  const bnOnly = opts.bnOnly ?? false;
 
   const contents = [
     ...history.map((t) => ({ role: t.role, parts: [{ text: t.text }] })),
@@ -192,7 +203,7 @@ export async function callGemini(
   const body: Record<string, unknown> = {
     systemInstruction: {
       role: "system",
-      parts: [{ text: buildSystemPrompt(mood) }],
+      parts: [{ text: buildSystemPrompt(mood, bnOnly) }],
     },
     contents,
     safetySettings: PERMISSIVE_SAFETY,
