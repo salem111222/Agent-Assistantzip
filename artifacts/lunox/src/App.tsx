@@ -21,6 +21,9 @@ import {
   Frown,
   Flame,
   Zap,
+  MoreVertical,
+  Plus,
+  MessageSquare,
 } from "lucide-react";
 import {
   callGemini,
@@ -38,20 +41,25 @@ import {
 } from "@/lib/speech";
 import {
   addMemoryFact,
-  clearHistory,
   clearMemory,
+  createSession,
+  deleteSession,
   getApiKey,
-  getHistory,
+  getCurrentSessionId,
   getLanguage,
   getMemory,
   getMood,
+  getSession,
   getVoiceOn,
+  listSessions,
   maskApiKey,
+  saveSessionMessages,
   setApiKey as saveApiKey,
-  setHistory,
+  setCurrentSessionId,
   setLanguage as saveLanguage,
   setMood as saveMood,
   setVoiceOn as saveVoiceOn,
+  type ChatSession,
   type Language,
 } from "@/lib/storage";
 
@@ -165,9 +173,19 @@ export default function App() {
   const [language, setLanguageState] = useState<Language>(() => getLanguage());
   const [voiceOn, setVoiceOnState] = useState<boolean>(() => getVoiceOn());
   const [mood, setMoodState] = useState<Mood>(() => getMood());
-  const [messages, setMessages] = useState<Message[]>(() =>
-    getHistory().map((t) => ({ ...t, id: uid() })),
-  );
+
+  const [sessionId, setSessionId] = useState<string>(() => {
+    const id = getCurrentSessionId();
+    if (id) return id;
+    return createSession().id;
+  });
+  const [sessions, setSessions] = useState<ChatSession[]>(() => listSessions());
+  const [messages, setMessages] = useState<Message[]>(() => {
+    const id = getCurrentSessionId();
+    const s = id ? getSession(id) : null;
+    return (s?.messages ?? []).map((t) => ({ ...t, id: uid() }));
+  });
+
   const [status, setStatus] = useState<Status>("idle");
   const [interim, setInterim] = useState("");
   const [input, setInput] = useState("");
@@ -176,6 +194,7 @@ export default function App() {
   const [tempKey, setTempKey] = useState("");
   const [showKeyInput, setShowKeyInput] = useState<boolean>(() => !getApiKey());
   const [moodPickerOpen, setMoodPickerOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const listenSessionRef = useRef<{
@@ -192,8 +211,12 @@ export default function App() {
   );
 
   useEffect(() => {
-    setHistory(messages.map(({ role, text }) => ({ role, text })));
-  }, [messages]);
+    saveSessionMessages(
+      sessionId,
+      messages.map(({ role, text }) => ({ role, text })),
+    );
+    setSessions(listSessions());
+  }, [messages, sessionId]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({
@@ -369,10 +392,58 @@ export default function App() {
 
   function handleClearChat() {
     setMessages([]);
-    clearHistory();
     setError(null);
     setStatus("idle");
     cancelSpeech();
+  }
+
+  function handleNewChat() {
+    cancelSpeech();
+    setStatus("idle");
+    setError(null);
+    setInput("");
+    setInterim("");
+    const fresh = createSession();
+    setSessionId(fresh.id);
+    setMessages([]);
+    setSessions(listSessions());
+    setHistoryOpen(false);
+  }
+
+  function handleOpenSession(id: string) {
+    if (id === sessionId) {
+      setHistoryOpen(false);
+      return;
+    }
+    cancelSpeech();
+    setStatus("idle");
+    setError(null);
+    setInput("");
+    setInterim("");
+    const s = getSession(id);
+    if (!s) return;
+    setSessionId(id);
+    setCurrentSessionId(id);
+    setMessages(s.messages.map((t) => ({ ...t, id: uid() })));
+    setHistoryOpen(false);
+  }
+
+  function handleDeleteSession(id: string) {
+    deleteSession(id);
+    const remaining = listSessions();
+    if (id === sessionId) {
+      if (remaining.length > 0) {
+        const next = remaining[0];
+        setSessionId(next.id);
+        setCurrentSessionId(next.id);
+        setMessages(next.messages.map((t) => ({ ...t, id: uid() })));
+      } else {
+        const fresh = createSession();
+        setSessionId(fresh.id);
+        setMessages([]);
+      }
+    }
+    setSessions(listSessions());
   }
 
   function handleSaveSettings() {
@@ -471,6 +542,19 @@ export default function App() {
             aria-label="Open settings"
           >
             <Settings className="h-4.5 w-4.5" />
+          </button>
+          <button
+            onClick={() => setHistoryOpen(true)}
+            className="h-10 w-10 rounded-full glass hover:bg-white/5 transition flex items-center justify-center text-foreground/80 relative"
+            title="Chats"
+            aria-label="Open chat history"
+          >
+            <MoreVertical className="h-4.5 w-4.5" />
+            {sessions.length > 1 ? (
+              <span className="absolute -top-0.5 -right-0.5 h-4 min-w-[1rem] px-1 rounded-full bg-primary text-primary-foreground text-[9px] font-bold flex items-center justify-center">
+                {sessions.length}
+              </span>
+            ) : null}
           </button>
         </div>
       </header>
@@ -665,6 +749,103 @@ export default function App() {
           </div>
         </div>
       </div>
+
+      {/* Chat history panel */}
+      {historyOpen ? (
+        <div
+          className="fixed inset-0 z-30 flex justify-end bg-black/60 backdrop-blur-sm fade-in"
+          onClick={() => setHistoryOpen(false)}
+        >
+          <div
+            className="w-full max-w-sm h-full glass rounded-l-2xl p-4 sm:p-5 flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <MessageSquare className="h-4 w-4 text-primary" />
+                <h2 className="font-display text-lg font-semibold">Chats</h2>
+              </div>
+              <button
+                onClick={() => setHistoryOpen(false)}
+                className="h-8 w-8 rounded-full hover:bg-white/10 transition flex items-center justify-center text-muted-foreground"
+                aria-label="Close history"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <button
+              onClick={handleNewChat}
+              className="w-full h-10 rounded-xl bg-primary hover:brightness-110 transition text-primary-foreground font-medium inline-flex items-center justify-center gap-2 mb-3"
+            >
+              <Plus className="h-4 w-4" /> New chat
+            </button>
+
+            <div className="flex-1 overflow-y-auto scrollbar-thin -mx-1 px-1">
+              {sessions.length === 0 ? (
+                <div className="text-center text-xs text-muted-foreground py-8">
+                  No saved chats yet.
+                </div>
+              ) : (
+                <ul className="space-y-1.5">
+                  {sessions.map((s) => {
+                    const active = s.id === sessionId;
+                    const dateStr = new Date(s.updatedAt).toLocaleDateString(
+                      undefined,
+                      { day: "numeric", month: "short" },
+                    );
+                    return (
+                      <li key={s.id}>
+                        <div
+                          className={`group flex items-center gap-2 rounded-xl px-3 py-2.5 transition border ${
+                            active
+                              ? "bg-primary/15 border-primary/40"
+                              : "bg-white/5 border-white/10 hover:bg-white/10"
+                          }`}
+                        >
+                          <button
+                            onClick={() => handleOpenSession(s.id)}
+                            className="flex-1 min-w-0 text-left"
+                          >
+                            <div className="text-sm font-medium text-foreground truncate bangla">
+                              {s.title || "New chat"}
+                            </div>
+                            <div className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-1.5">
+                              <span>{s.messages.length} messages</span>
+                              <span className="opacity-50">•</span>
+                              <span>{dateStr}</span>
+                            </div>
+                          </button>
+                          <button
+                            onClick={() => {
+                              if (
+                                confirm(
+                                  `Delete "${s.title || "this chat"}"? This can't be undone.`,
+                                )
+                              ) {
+                                handleDeleteSession(s.id);
+                              }
+                            }}
+                            className="h-7 w-7 shrink-0 rounded-lg hover:bg-destructive/20 transition flex items-center justify-center text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 focus:opacity-100"
+                            aria-label="Delete chat"
+                            title="Delete chat"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+
+            <p className="text-[11px] text-muted-foreground mt-3 leading-relaxed">
+              Chats stored only in your browser. Up to 50 saved.
+            </p>
+          </div>
+        </div>
+      ) : null}
 
       {/* Mood picker */}
       {moodPickerOpen ? (
