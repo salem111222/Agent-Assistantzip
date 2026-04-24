@@ -160,7 +160,12 @@ function buildSystemPrompt(mood: Mood): string {
   return `${BASE_IDENTITY}\n\n${MOOD_PROMPTS[mood]}`;
 }
 
-const MODELS = ["gemini-2.5-flash", "gemini-2.0-flash"];
+const MODELS = [
+  "gemini-2.5-flash",
+  "gemini-2.0-flash",
+  "gemini-2.5-flash-lite",
+  "gemini-1.5-flash",
+];
 
 const PERMISSIVE_SAFETY = [
   { category: "HARM_CATEGORY_HARASSMENT", threshold: "BLOCK_NONE" },
@@ -203,6 +208,7 @@ export async function callGemini(
   }
 
   let lastErr: unknown = null;
+  let allRateLimited = true;
   for (const model of MODELS) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
       apiKey,
@@ -222,10 +228,12 @@ export async function callGemini(
           );
         }
         if (res.status === 429) {
-          throw new Error("একটু rate limit হয়ে গেছে, কিছুক্ষণ পরে আবার try করো। (Rate limited)");
+          continue;
         }
+        allRateLimited = false;
         continue;
       }
+      allRateLimited = false;
       const data = await res.json();
       const candidate = data?.candidates?.[0];
       const finishReason = candidate?.finishReason;
@@ -261,12 +269,16 @@ export async function callGemini(
       if (
         err instanceof Error &&
         (err.message.includes("Invalid Gemini API key") ||
-          err.message.includes("Rate limited") ||
           err.message.includes("safety filter"))
       ) {
         throw err;
       }
     }
+  }
+  if (allRateLimited) {
+    throw new Error(
+      "সব model এ একটু rate limit হয়ে গেছে, ১ মিনিট পরে আবার try করো। (Rate limited on all models)",
+    );
   }
   throw lastErr instanceof Error
     ? lastErr
