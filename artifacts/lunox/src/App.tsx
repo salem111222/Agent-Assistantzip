@@ -645,12 +645,19 @@ export default function App() {
               <Send className="h-4.5 w-4.5" />
             </button>
           </form>
-          <div className="mt-2 flex items-center justify-between text-[11px] text-muted-foreground/80 px-1">
+          <div className="mt-2 flex items-center justify-between text-[11px] text-muted-foreground/80 px-1 gap-2">
             <button
               onClick={handleClearChat}
               className="inline-flex items-center gap-1.5 hover:text-foreground transition"
             >
               <Trash2 className="h-3 w-3" /> Clear chat
+            </button>
+            <button
+              onClick={() => setMoodPickerOpen(true)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r ${moodMeta.hue} text-white font-medium shadow-md hover:brightness-110 transition`}
+              title="Change mood"
+            >
+              <MoodIcon className="h-3 w-3" /> Mood Change
             </button>
             <div className="flex items-center gap-1.5">
               <Brain className="h-3 w-3" />
